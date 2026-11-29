@@ -104,10 +104,15 @@ def coverage_report(db: Session, provider_key: str = "cpcb_nwdp") -> dict:
             select(District.state_id, func.count(District.id)).group_by(District.state_id)
         ).all()
     )
+    # ``count()`` rather than ``count(id)``: the observation columns this
+    # needs are ``station_id`` and ``observed_at``, both carried by
+    # ``ix_obs_station_time``, so the aggregate is answered from that index
+    # alone. Asking for the primary key as well forces a read of every row --
+    # 19.0 s against 2.2 s, measured on the deployed server.
     obs_rows = db.execute(
         select(
             MonitoringStation.state_id,
-            func.count(WaterQualityObservation.id),
+            func.count(),
             func.min(WaterQualityObservation.observed_at),
             func.max(WaterQualityObservation.observed_at),
         )

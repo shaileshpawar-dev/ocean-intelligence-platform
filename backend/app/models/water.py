@@ -419,6 +419,11 @@ class WaterQualityObservation(Base, TimestampMixin):
         Index("ix_obs_body_param_time", "water_body_id", "parameter", "observed_at"),
         Index("ix_obs_param_time", "parameter", "observed_at"),
         Index("ix_obs_station_time", "station_id", "observed_at"),
+        # Two distinct values over 4.6 M rows, which is not what an index is
+        # usually for. It exists so the data-quality counters can be answered
+        # by an index-only scan instead of reading the whole table: 0.9 s
+        # against 19.1 s on the deployed server. Nothing filters on it.
+        Index("ix_obs_quality_flag", "quality_flag"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

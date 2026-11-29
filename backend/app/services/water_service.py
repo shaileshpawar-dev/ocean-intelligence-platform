@@ -2294,12 +2294,18 @@ def overview(db: Session) -> dict:
     distribution = status_distribution(db)
     sources = db.scalars(select(DataSource)).all()
     # One query for every source's record count, rather than one per card.
+    #
+    # ``count()``, not ``count(id)``: counting the primary key makes the
+    # planner read the row to fetch it, which is a sequential scan of the
+    # whole 2 GB table (measured at 19.1 s on the deployed server). Counting
+    # rows needs no column, so the index on ``source_id`` answers it alone --
+    # an index-only scan, zero heap fetches, 1.1 s. Same number either way.
     records_by_source = {
         source_id: count
         for source_id, count in db.execute(
             select(
                 WaterQualityObservation.source_id,
-                func.count(WaterQualityObservation.id),
+                func.count(),
             ).group_by(WaterQualityObservation.source_id)
         ).all()
     }
@@ -2426,10 +2432,12 @@ def _iso(value: datetime | None) -> str | None:
 
 def data_quality(db: Session) -> dict[str, Any]:
     """Counts by quality flag, so data problems are visible not hidden."""
+    # ``count()`` and the index on ``quality_flag`` together keep this an
+    # index-only scan; see the note in :func:`overview`.
     rows = db.execute(
         select(
             WaterQualityObservation.quality_flag,
-            func.count(WaterQualityObservation.id),
+            func.count(),
         ).group_by(WaterQualityObservation.quality_flag)
     ).all()
 
