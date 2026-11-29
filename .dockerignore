@@ -16,3 +16,12 @@ backend/app/static/app
 frontend/dist
 **/.env
 **/.env.local
+
+# Never ship these into a build context. The image creates an empty
+# /app/data and the real contents arrive at runtime from a mounted volume,
+# so the 6 GB of datasets and the 2 GB of database dumps are pure upload
+# cost -- which matters when the build runs in a cloud registry.
+backups/
+data/
+docs/
+*.dump
